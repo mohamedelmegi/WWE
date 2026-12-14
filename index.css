@@ -1,0 +1,82 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --font-display: 'Cairo', sans-serif;
+    --font-condensed: 'Barlow Condensed', 'Cairo', sans-serif;
+    --font-mono: 'IBM Plex Mono', monospace;
+  }
+
+  body {
+    font-family: var(--font-display);
+    background-color: #0B0E14;
+    color: #F1F5F9;
+    overflow-x: hidden;
+  }
+}
+
+.font-condensed {
+  font-family: var(--font-condensed);
+}
+
+.font-stats {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes foil-sweep {
+  0% {
+    transform: translateX(-140%) skewX(-20deg);
+  }
+  100% {
+    transform: translateX(240%) skewX(-20deg);
+  }
+}
+
+.pro-foil::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 45%;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 215, 100, 0.22) 50%,
+    transparent 100%
+  );
+  animation: foil-sweep 3.8s ease-in-out infinite;
+  pointer-events: none;
+}
+
+@keyframes ring-shake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-5px) rotate(-0.5deg); }
+  40% { transform: translateX(5px) rotate(0.5deg); }
+  60% { transform: translateX(-3px); }
+  80% { transform: translateX(3px); }
+}
+
+.animate-ring-shake {
+  animation: ring-shake 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.mitb-stage-3d {
+  perspective: 960px;
+}
+
+.mitb-ring-plane {
+  transform: rotateX(24deg) translateZ(0);
+  transform-style: preserve-3d;
+}
+
+.mitb-ramp-plane {
+  transform: rotateX(48deg) translateZ(0);
+  transform-style: preserve-3d;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pro-foil::after,
+  .animate-ring-shake {
+    animation: none !important;
+  }
+}

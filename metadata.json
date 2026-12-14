@@ -1,0 +1,6 @@
+{
+  "name": "سوبر كارد الحلبة - WWE SuperCard Arena",
+  "description": "لعبة بطاقات المصارعة القتالية والاستراتيجية المستوحاة من WWE SuperCard: اجمع بطاقات المصارعين، درّبها وادمجها لنسخ احترافية PRO، ونافس في الحلبة ولوحة السحب.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

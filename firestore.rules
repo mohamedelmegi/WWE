@@ -1,0 +1,353 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Default-Deny Catch-All
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ==================== GLOBAL PRIMITIVES ====================
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isEmailVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // ==================== ENTITY VALIDATION BLUEPRINTS ====================
+    function isValidUserProfile(data, uid) {
+      return data.keys().hasAll([
+        'uid',
+        'playerName',
+        'avatarTemplateId',
+        'credits',
+        'graded',
+        'wins',
+        'gameState',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'uid',
+        'playerName',
+        'avatarTemplateId',
+        'credits',
+        'graded',
+        'wins',
+        'gameState',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      data.uid is string && data.uid == uid && isValidId(data.uid) &&
+      data.playerName is string && data.playerName.size() >= 1 && data.playerName.size() <= 32 &&
+      data.avatarTemplateId is string && data.avatarTemplateId.size() >= 1 && data.avatarTemplateId.size() <= 64 &&
+      data.credits is number && data.credits >= 0 && data.credits <= 100000000 &&
+      data.graded is number && data.graded >= 0 && data.graded <= 10000000 &&
+      data.wins is number && data.wins >= 0 && data.wins <= 10000000 &&
+      data.gameState is map &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidTeamRecord(data, teamId) {
+      return data.keys().hasAll([
+        'teamId',
+        'name',
+        'motto',
+        'emblemTemplateId',
+        'ownerId',
+        'leaderId',
+        'maxSize',
+        'level',
+        'tier',
+        'powerOvr',
+        'memberCount',
+        'status',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'teamId',
+        'name',
+        'motto',
+        'emblemTemplateId',
+        'ownerId',
+        'leaderId',
+        'maxSize',
+        'level',
+        'tier',
+        'powerOvr',
+        'memberCount',
+        'status',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      data.teamId is string && data.teamId == teamId && isValidId(data.teamId) && data.teamId.size() >= 3 && data.teamId.size() <= 64 &&
+      data.name is string && data.name.size() >= 1 && data.name.size() <= 40 &&
+      data.motto is string && data.motto.size() <= 80 &&
+      data.emblemTemplateId is string && data.emblemTemplateId.size() >= 1 && data.emblemTemplateId.size() <= 64 &&
+      data.ownerId is string && isValidId(data.ownerId) &&
+      data.leaderId is string && isValidId(data.leaderId) &&
+      data.maxSize is number && data.maxSize >= 2 && data.maxSize <= 10 &&
+      data.level is number && data.level >= 1 && data.level <= 20 &&
+      data.tier is string && data.tier.size() >= 1 && data.tier.size() <= 32 &&
+      data.powerOvr is number && data.powerOvr >= 0 && data.powerOvr <= 1000000000 &&
+      data.memberCount is number && data.memberCount >= 0 && data.memberCount <= 10 &&
+      data.status in ['LOBBY', 'QUEUED', 'IN_BATTLE'] &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidTeamMember(data, teamId, memberId) {
+      return data.keys().hasAll(['teamId', 'memberId', 'uid', 'name', 'avatarTemplateId', 'role', 'joinedAt']) &&
+      data.keys().hasOnly(['teamId', 'memberId', 'uid', 'name', 'avatarTemplateId', 'role', 'joinedAt']) &&
+      data.teamId is string && data.teamId == teamId && isValidId(data.teamId) &&
+      data.memberId is string && data.memberId == memberId && isValidId(data.memberId) &&
+      data.uid is string && isValidId(data.uid) &&
+      data.name is string && data.name.size() >= 1 && data.name.size() <= 32 &&
+      data.avatarTemplateId is string && data.avatarTemplateId.size() >= 1 && data.avatarTemplateId.size() <= 64 &&
+      data.role in ['leader', 'co_leader', 'member'] &&
+      data.joinedAt is timestamp;
+    }
+
+    function isValidTeamMessage(data, teamId) {
+      return data.keys().hasAll(['teamId', 'senderUid', 'senderName', 'senderAvatar', 'text', 'kind', 'createdAt']) &&
+      data.keys().hasOnly(['teamId', 'senderUid', 'senderName', 'senderAvatar', 'text', 'kind', 'createdAt']) &&
+      data.teamId is string && data.teamId == teamId && isValidId(data.teamId) &&
+      data.senderUid is string && isValidId(data.senderUid) &&
+      data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 32 &&
+      data.senderAvatar is string && data.senderAvatar.size() >= 1 && data.senderAvatar.size() <= 64 &&
+      data.text is string && data.text.size() >= 1 && data.text.size() <= 240 &&
+      data.kind in ['chat', 'system'] &&
+      data.createdAt is timestamp;
+    }
+
+    function isValidRumbleEntry(data, weekId, uid) {
+      return data.keys().hasAll([
+        'weekId',
+        'uid',
+        'playerName',
+        'avatarTemplateId',
+        'points',
+        'wins',
+        'bestStreak',
+        'rewardClaimed',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'weekId',
+        'uid',
+        'playerName',
+        'avatarTemplateId',
+        'points',
+        'wins',
+        'bestStreak',
+        'rewardClaimed',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      data.weekId is string && data.weekId == weekId && weekId.size() >= 6 && weekId.size() <= 24 && isValidId(weekId) &&
+      data.uid is string && data.uid == uid && isValidId(uid) &&
+      data.playerName is string && data.playerName.size() >= 1 && data.playerName.size() <= 32 &&
+      data.avatarTemplateId is string && data.avatarTemplateId.size() >= 1 && data.avatarTemplateId.size() <= 64 &&
+      data.points is number && data.points >= 0 && data.points <= 1000000 &&
+      data.wins is number && data.wins >= 0 && data.wins <= 100000 &&
+      data.bestStreak is number && data.bestStreak >= 0 && data.bestStreak <= 10000 &&
+      data.rewardClaimed is bool &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isTeamMember(teamId) {
+      return isSignedIn() && exists(/databases/$(database)/documents/teams/$(teamId)/members/$(request.auth.uid));
+    }
+
+    function isTeamLeader(teamId) {
+      return isSignedIn() &&
+        exists(/databases/$(database)/documents/teams/$(teamId)) &&
+        get(/databases/$(database)/documents/teams/$(teamId)).data.leaderId == request.auth.uid;
+    }
+
+    // ==================== USERS (STRICT OWNER-ONLY SAVE STATE) ====================
+    match /users/{uid} {
+      allow get: if isValidId(uid) && isOwner(uid);
+      allow list: if false;
+      allow create: if isEmailVerified() &&
+        isValidId(uid) &&
+        isOwner(uid) &&
+        isValidUserProfile(incoming(), uid) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isEmailVerified() &&
+        isValidId(uid) &&
+        isOwner(uid) &&
+        isValidUserProfile(incoming(), uid) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'playerName',
+          'avatarTemplateId',
+          'credits',
+          'graded',
+          'wins',
+          'gameState',
+          'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    // ==================== PERSISTENT TEAMS & MEMBERS & CHAT ====================
+    match /teams/{teamId} {
+      allow get: if isSignedIn() && isValidId(teamId);
+      allow list: if isSignedIn() && resource.data.teamId is string && resource.data.maxSize <= 10;
+      allow create: if isEmailVerified() &&
+        isValidId(teamId) &&
+        isValidTeamRecord(incoming(), teamId) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().leaderId == request.auth.uid &&
+        incoming().memberCount >= 0 && incoming().memberCount <= 1 &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isEmailVerified() &&
+        isValidId(teamId) &&
+        isValidTeamRecord(incoming(), teamId) &&
+        incoming().teamId == existing().teamId &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          // Tier 1: Current Leader updates team metadata or transfers leadership
+          (
+            existing().leaderId == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'name',
+              'motto',
+              'emblemTemplateId',
+              'leaderId',
+              'level',
+              'tier',
+              'powerOvr',
+              'memberCount',
+              'status',
+              'updatedAt'
+            ])
+          ) ||
+          // Tier 2: Joining/leaving member updates memberCount by at most 1
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly(['memberCount', 'updatedAt']) &&
+            incoming().memberCount >= existing().memberCount - 1 &&
+            incoming().memberCount <= existing().memberCount + 1
+          )
+        );
+      allow delete: if isEmailVerified() &&
+        isValidId(teamId) &&
+        existing().leaderId == request.auth.uid;
+
+      match /members/{memberId} {
+        allow get: if isSignedIn() && isValidId(teamId) && isValidId(memberId) && exists(/databases/$(database)/documents/teams/$(teamId));
+        allow list: if isSignedIn() && resource.data.teamId == teamId;
+        allow create: if isEmailVerified() &&
+          isValidId(teamId) &&
+          isValidId(memberId) &&
+          memberId == request.auth.uid &&
+          isValidTeamMember(incoming(), teamId, memberId) &&
+          incoming().uid == request.auth.uid &&
+          incoming().joinedAt == request.time &&
+          existsAfter(/databases/$(database)/documents/teams/$(teamId));
+        allow update: if isEmailVerified() &&
+          isValidId(teamId) &&
+          isValidId(memberId) &&
+          isValidTeamMember(incoming(), teamId, memberId) &&
+          incoming().teamId == existing().teamId &&
+          incoming().memberId == existing().memberId &&
+          incoming().uid == existing().uid &&
+          incoming().joinedAt == existing().joinedAt && (
+            // Leader assigns role (leader/co_leader/member)
+            (isTeamLeader(teamId) && incoming().diff(existing()).affectedKeys().hasOnly(['role'])) ||
+            // Member updates own name/avatar
+            (memberId == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'avatarTemplateId']))
+          );
+        allow delete: if isEmailVerified() &&
+          isValidId(teamId) &&
+          isValidId(memberId) &&
+          (memberId == request.auth.uid || isTeamLeader(teamId));
+      }
+
+      match /messages/{messageId} {
+        allow get: if isValidId(teamId) && isValidId(messageId) && isTeamMember(teamId);
+        allow list: if isTeamMember(teamId) && resource.data.teamId == teamId;
+        allow create: if isEmailVerified() &&
+          isValidId(teamId) &&
+          isValidId(messageId) &&
+          isValidTeamMessage(incoming(), teamId) &&
+          incoming().senderUid == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          existsAfter(/databases/$(database)/documents/teams/$(teamId)/members/$(request.auth.uid));
+        allow update: if false;
+        allow delete: if false;
+      }
+    }
+
+    // ==================== ROYAL RUMBLE WEEKLY LEADERBOARD ====================
+    match /rumbleWeeklyLeaderboard/{weekId}/entries/{uid} {
+      allow get: if isSignedIn() && isValidId(weekId) && isValidId(uid);
+      allow list: if isSignedIn() && resource.data.weekId == weekId && resource.data.points >= 0;
+      allow create: if isEmailVerified() &&
+        isValidId(weekId) &&
+        isValidId(uid) &&
+        isOwner(uid) &&
+        isValidRumbleEntry(incoming(), weekId, uid) &&
+        incoming().rewardClaimed == false &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isEmailVerified() &&
+        isValidId(weekId) &&
+        isValidId(uid) &&
+        isOwner(uid) &&
+        isValidRumbleEntry(incoming(), weekId, uid) &&
+        incoming().weekId == existing().weekId &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          // Action 1: Update score/stats/profile without altering rewardClaimed
+          (
+            incoming().rewardClaimed == existing().rewardClaimed &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'playerName',
+              'avatarTemplateId',
+              'points',
+              'wins',
+              'bestStreak',
+              'updatedAt'
+            ])
+          ) ||
+          // Action 2: Claim weekly reward once (false -> true only)
+          (
+            existing().rewardClaimed == false &&
+            incoming().rewardClaimed == true &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['rewardClaimed', 'updatedAt'])
+          )
+        );
+      allow delete: if false;
+    }
+  }
+}
